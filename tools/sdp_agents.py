@@ -233,7 +233,7 @@ def write_json(path, data):
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def write_report(folder, role, report, facts):
+def write_report(folder, role, report, facts, sources):
     write_json(folder / f"{role}.json", report)
     tests = facts["ctest"]
     observed = "Итог CTest не найден в предоставленных журналах."
@@ -243,12 +243,14 @@ def write_report(folder, role, report, facts):
     if facts["check_mode"] == "imported":
         provenance = "Журналы импортированы. Их связь с указанной версией нужно сверить."
     lines = [f"# {role.capitalize()}", "", f"Версия исходников: `{facts['git_sha']}`.",
-             provenance, observed, "", report["summary"]]
+             provenance, observed, "", "## Сводка модели", "", report["summary"]]
+    if report["findings"]:
+        lines += ["", "## Выводы модели и строки для сверки", ""]
+        for item in report["findings"]:
+            path, line = item["source"], item["line"]
+            lines += [f"- {item['text']} (`{path}:{line}`)",
+                      f"  > {sources[path][line]}"]
     sections = (
-        ("Выводы по материалам", [
-            f"{item['text']} (`{item['source']}:{item['line']}`)"
-            for item in report["findings"]
-        ]),
         ("Предложенные шаги", report["next_steps"]),
         ("Границы проверки", report["unverified"]),
     )
@@ -307,7 +309,7 @@ def run(args):
             result = ask_ollama(args.port, args.model, COMMON + "\n\n" + instructions, context, sources)
         except (OSError, ValueError, http.client.HTTPException) as error:
             raise ValueError(f"{role}: {error}. Факты сохранены в {folder.resolve()}") from error
-        write_report(folder, role, result, facts)
+        write_report(folder, role, result, facts, sources)
         if role == "тестировщик":
             context["tester_report"] = result
     return 0 if returncode is None else returncode

@@ -89,7 +89,9 @@ class LocalAgentsTest(unittest.TestCase):
         self.assertEqual(report["findings"][0]["source"], "test-out/тесты.txt")
         self.assertEqual(report["findings"][0]["line"], 2)
         self.assertEqual(final["tester_report"], report)
-        self.assertIn("прошли 1 из 1", (folder / "координатор.md").read_text(encoding="utf-8"))
+        markdown = (folder / "координатор.md").read_text(encoding="utf-8")
+        self.assertIn("прошли 1 из 1", markdown)
+        self.assertIn("> 100% tests passed, 0 tests failed out of 1", markdown)
 
     def test_rejects_nonexistent_evidence_and_keeps_facts(self):
         self.server.ref = "E99"
