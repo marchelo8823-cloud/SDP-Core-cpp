@@ -28,6 +28,8 @@ class MockOllama(BaseHTTPRequestHandler):
             "next_steps": [],
             "unverified": ["Режим Qt не запускался."],
         }
+        if self.server.repeat_finding:
+            report["findings"].append(report["findings"][0])
         response = json.dumps({"done": True, "message": {"content": json.dumps(report)}}).encode()
         self.send_response(self.server.code)
         self.send_header("Content-Length", str(len(response)))
@@ -52,6 +54,7 @@ class LocalAgentsTest(unittest.TestCase):
         self.server.requests = []
         self.server.ref = "E2"
         self.server.code = 200
+        self.server.repeat_finding = False
         server_thread = Thread(target=self.server.serve_forever)
         server_thread.start()
         self.addCleanup(self.server.server_close)
@@ -104,6 +107,13 @@ class LocalAgentsTest(unittest.TestCase):
         self.assertIn("HTTP 503", result.stderr)
         self.assertEqual(len(self.server.requests), 1)
         self.assertTrue((next(self.output.iterdir()) / "доказательства.json").is_file())
+
+    def test_rejects_template_repetition(self):
+        self.server.repeat_finding = True
+        result = self.invoke()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("повторяет один и тот же вывод", result.stderr)
+        self.assertEqual(len(self.server.requests), 1)
 
     def test_cloud_model_is_rejected(self):
         result = self.invoke("foreign-model:cloud")
